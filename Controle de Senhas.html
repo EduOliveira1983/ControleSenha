@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Painel de Chamada de Senhas</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 0;
+    }
+
+    #painel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    .botoes {
+      position: absolute;
+      left: 20px;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .botoes button {
+      width: 200px;
+      height: 60px;
+      font-size: 16px;
+    }
+
+    #senhaAtual {
+      font-size: 220px;
+      font-weight: bold;
+      margin: 100px 0 20px 0;
+    }
+
+    .info {
+      display: flex;
+      justify-content: space-around;
+      width: 100%;
+      font-size: 24px;
+    }
+
+    .info div {
+      text-align: center;
+    }
+
+    #historico {
+      margin-top: 30px;
+      width: 80%;
+      max-width: 600px;
+    }
+
+    #historico h2 {
+      text-align: center;
+    }
+
+    #historico ul {
+      list-style: none;
+      padding: 0;
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid #ccc;
+    }
+
+    #historico li {
+      padding: 5px 10px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .opcoes {
+      margin-top: 20px;
+    }
+
+    .opcoes label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="painel">
+    <div class="botoes">
+     <button id="btnProxima">1 - Próxima Senha</button>
+<button id="btnRepetir">3 - Repetir Senha</button>
+<button id="btnVoltar">5 - Voltar Senha</button>
+<button id="btnDigitar">7 - Digitar Senha</button>
+<button id="btnReiniciar">9 - Reiniciar Senha</button>
+
+      <div class="opcoes">
+        <label>
+          <input type="checkbox" id="chkCliqueDuplo" />
+          Clicar duas vezes no botão
+        </label>
+        <label>
+          <input type="checkbox" id="chkTeclaDupla" />
+          Apertar duas vezes a tecla da opção
+        </label>
+<label>
+  <input type="checkbox" id="chkChamadaVoz" />
+  🔊 Ativar chamada de voz
+</label>
+      </div>
+    </div>
+
+    <div>SENHA ATUAL</div>
+    <div id="senhaAtual">1</div>
+
+    <div class="info">
+      <div>
+        <div>Hora Última Senha</div>
+        <div id="horaUltima">--:--:--</div>
+      </div>
+      <div>
+        <div>Hora Atual</div>
+        <div id="horaAtual">--:--:--</div>
+      </div>
+    </div>
+
+    <div id="historico">
+      <h2>Histórico de Senhas</h2>
+      <ul id="listaHistorico"></ul>
+    </div>
+  </div>
+
+  <script>
+let chamadaVoz = JSON.parse(localStorage.getItem("chamadaVoz") ?? "true");
+
+const chkChamadaVoz = document.getElementById("chkChamadaVoz");
+chkChamadaVoz.checked = chamadaVoz;
+
+chkChamadaVoz.onchange = () => {
+  chamadaVoz = chkChamadaVoz.checked;
+  localStorage.setItem("chamadaVoz", chamadaVoz);
+};
+    let senhaAtual = parseInt(localStorage.getItem("senhaAtual")) || 1;
+    let historico = JSON.parse(localStorage.getItem("historicoSenhas")) || [];
+
+    const senhaEl = document.getElementById("senhaAtual");
+    const horaUltimaEl = document.getElementById("horaUltima");
+    const horaAtualEl = document.getElementById("horaAtual");
+    const listaHistorico = document.getElementById("listaHistorico");
+
+    function atualizarTela() {
+      senhaEl.textContent = senhaAtual;
+      document.getElementById("btnVoltar").disabled = senhaAtual <= 1;
+      localStorage.setItem("senhaAtual", senhaAtual);
+    }
+
+    function atualizarHoraAtual() {
+      const agora = new Date();
+      horaAtualEl.textContent = agora.toLocaleTimeString();
+    }
+
+    setInterval(atualizarHoraAtual, 1000);
+    atualizarHoraAtual();
+    atualizarTela();
+    renderHistorico();
+
+    function falarSenha() {
+  if (!chamadaVoz) return;
+  const fala = new SpeechSynthesisUtterance(`Senha número ${senhaAtual}`);
+  fala.lang = 'pt-BR';
+  window.speechSynthesis.speak(fala);
+}
+
+    function registrarUltimaHora() {
+      const agora = new Date();
+      const hora = agora.toLocaleTimeString();
+      horaUltimaEl.textContent = hora;
+
+      historico.unshift({ senha: senhaAtual, hora });
+      if (historico.length > 50) historico.pop();
+      localStorage.setItem("historicoSenhas", JSON.stringify(historico));
+      renderHistorico();
+    }
+
+    function renderHistorico() {
+      listaHistorico.innerHTML = "";
+      const ultimos = historico.slice(0, 2);
+      for (const item of ultimos) {
+        const li = document.createElement("li");
+        li.textContent = `Senha ${item.senha} às ${item.hora}`;
+        listaHistorico.appendChild(li);
+      }
+    }
+
+    function chamarSenha() {
+      atualizarTela();
+      registrarUltimaHora();
+      falarSenha();
+    }
+
+    // Preferências
+    let cliqueDuplo = JSON.parse(localStorage.getItem("cliqueDuplo") ?? "true");
+    let teclaDupla = JSON.parse(localStorage.getItem("teclaDupla") ?? "true");
+
+    const chkCliqueDuplo = document.getElementById("chkCliqueDuplo");
+    const chkTeclaDupla = document.getElementById("chkTeclaDupla");
+
+    chkCliqueDuplo.checked = cliqueDuplo;
+    chkTeclaDupla.checked = teclaDupla;
+
+    chkCliqueDuplo.onchange = () => {
+      cliqueDuplo = chkCliqueDuplo.checked;
+      localStorage.setItem("cliqueDuplo", cliqueDuplo);
+    };
+
+    chkTeclaDupla.onchange = () => {
+      teclaDupla = chkTeclaDupla.checked;
+      localStorage.setItem("teclaDupla", teclaDupla);
+    };
+
+    // Ações
+    const botoes = {
+      "btnProxima": () => { senhaAtual++; chamarSenha(); },
+      "btnRepetir": () => { chamarSenha(); },
+      "btnVoltar": () => { if (senhaAtual > 1) { senhaAtual--; chamarSenha(); } },
+      "btnDigitar": () => {
+        const nova = prompt("Digite a senha desejada:");
+        const valor = parseInt(nova);
+        if (!isNaN(valor) && valor > 0) {
+          senhaAtual = valor;
+          chamarSenha();
+        }
+      },
+      "btnReiniciar": () => {
+        const confirmar = confirm("Deseja realmente reiniciar a senha?");
+        if (confirmar) {
+          senhaAtual = 1;
+          historico = [];
+          localStorage.removeItem("historicoSenhas");
+          localStorage.setItem("senhaAtual", senhaAtual);
+          renderHistorico();
+          atualizarTela();
+          horaUltimaEl.textContent = "--:--:--";
+        }
+      }
+    };
+
+    // Clique duplo nos botões
+    let ultimoBotao = 0;
+    let ultimoBotaoId = '';
+
+    Object.keys(botoes).forEach(id => {
+      const btn = document.getElementById(id);
+      btn.addEventListener("click", () => {
+        const agora = Date.now();
+        if (!cliqueDuplo || (ultimoBotaoId === id && (agora - ultimoBotao) < 500)) {
+          botoes[id]();
+        }
+        ultimoBotao = agora;
+        ultimoBotaoId = id;
+      });
+    });
+
+    // Teclas duplas
+   const teclaAcao = {
+  'Digit1': botoes["btnProxima"],
+  'Digit3': botoes["btnRepetir"],
+  'Digit5': botoes["btnVoltar"],
+  'Digit7': botoes["btnDigitar"],
+  'Digit9': botoes["btnReiniciar"]
+};
+
+    let ultimaTecla = 0;
+    let ultimaTeclaCodigo = '';
+
+    document.addEventListener("keydown", (e) => {
+      const agora = Date.now();
+      if (teclaAcao[e.code]) {
+        if (!teclaDupla || (ultimaTeclaCodigo === e.code && (agora - ultimaTecla) < 500)) {
+          teclaAcao[e.code]();
+        }
+        ultimaTecla = agora;
+        ultimaTeclaCodigo = e.code;
+        e.preventDefault();
+      }
+    });
+  </script>
+</body>
+</html>
